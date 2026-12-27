@@ -5,25 +5,61 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
           channel: stable
 
-      - name: Get dependencies
-        run: flutter pub get
+      - name: Create project from build.yml source
+        env:
+          URL: ${{ vars.SUPABASE_URL }}
+          KEY: ${{ vars.SUPABASE_ANON_KEY }}
+        run: |
+          test -n "$URL" -a -n "$KEY" || { echo "Add SUPABASE_URL and SUPABASE_ANON_KEY variables"; exit 1; }
+          flutter create --platforms=web --org com.barbergo barber_app
+          grep -m1 'SRC: ' .github/workflows/build.yml | sed 's/.*SRC: //' | tr -d '\r' | base64 -d | tar xzf - -C barber_app
+          cd barber_app
+          sed -i "1i import 'home.dart';\nimport 'main.dart';" lib/customer.dart
+          sed -i "1i import 'customer.dart';" lib/home.dart
+          find lib -name '*.dart' -exec sed -i 's/com\.barbergo\.barber_app:/com.barbergo.barberapp:/g' {} +
+          printf "const supabaseUrl = '%s';\nconst supabaseAnonKey = '%s';\n" "$URL" "$KEY" > lib/config.dart
+          flutter pub add supabase_flutter shared_preferences qr_flutter pdf printing firebase_core firebase_messaging unity_ads_plugin
+          flutter pub add flutter_localizations --sdk=flutter
+          python3 - <<'PY'
+          def patch(path, old, new):
+              s = open(path, encoding='utf-8').read()
+              assert old in s, f'not found in {path}: {old}'
+              s = s.replace(old, new)
+              imp = "import 'package:flutter/foundation.dart' show kIsWeb;\n"
+              if path.endswith('.dart') and imp not in s:
+                  s = imp + s
+              open(path, 'w', encoding='utf-8').write(s)
+
+          # Unity Ads does not run on the web
+          patch('lib/main.dart', 'await UnityAds.init(', 'if (!kIsWeb) await UnityAds.init(')
+          patch('lib/customer.dart', 'UnityBannerAd(', 'if (!kIsWeb) UnityBannerAd(')
+          patch('lib/home.dart', 'UnityBannerAd(', 'if (!kIsWeb) UnityBannerAd(')
+          # Google login returns to the website instead of the app
+          patch('lib/main.dart', "redirectTo: 'com.barbergo.barberapp://login'",
+                "redirectTo: kIsWeb ? Uri.base.origin + Uri.base.path : 'com.barbergo.barberapp://login'")
+          patch('pubspec.yaml', 'uses-material-design: true',
+                'uses-material-design: true\n  assets:\n    - assets/scissors.jpg')
+          PY
 
       - name: Build web
-        run: flutter build web --release --web-renderer canvaskit
+        working-directory: barber_app
+        run: flutter build web --release --base-href "/${{ github.event.repository.name }}/" --dart-define=SITE_URL=${{ vars.SITE_URL }}
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./build/web
+          publish_dir: ./barber_app/build/web
