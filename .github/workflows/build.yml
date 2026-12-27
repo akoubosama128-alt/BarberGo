@@ -20,6 +20,7 @@ jobs:
           echo "$SRC" | base64 -d | tar xzf -
           sed -i "1i import 'home.dart';\nimport 'main.dart';" lib/customer.dart
           sed -i "1i import 'customer.dart';" lib/home.dart
+          sed -i 's/return inactiveScreen();/return [inactiveScreen()];/' lib/home.dart
           find lib -name '*.dart' -exec sed -i 's/com\.barbergo\.barber_app:/com.barbergo.barberapp:/g' {} +
           printf "const supabaseUrl = '%s';\nconst supabaseAnonKey = '%s';\n" "$URL" "$KEY" > lib/config.dart
           flutter pub add supabase_flutter shared_preferences qr_flutter pdf printing firebase_core firebase_messaging unity_ads_plugin
