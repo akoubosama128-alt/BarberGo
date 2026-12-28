@@ -55,6 +55,77 @@ jobs:
                 'uses-material-design: true\n  assets:\n    - assets/scissors.jpg')
           PY
 
+      - name: Add browser notifications
+        working-directory: barber_app
+        env:
+          URL: ${{ vars.SUPABASE_URL }}
+        run: |
+          cat > web/push-sw.js <<'JS'
+          self.addEventListener('install', () => self.skipWaiting());
+          self.addEventListener('push', (e) => {
+            const d = e.data ? e.data.json() : {};
+            e.waitUntil(self.registration.showNotification(d.title || 'Barber Go',
+              { body: d.body || '', icon: 'icons/Icon-192.png', tag: d.tag, dir: 'rtl' }));
+          });
+          self.addEventListener('notificationclick', (e) => {
+            e.notification.close();
+            e.waitUntil(clients.openWindow(new URL('./', self.location).href));
+          });
+          JS
+          cat > /tmp/push.html <<'HTML'
+          <script>
+          (() => {
+            const FN = '__URL__/functions/v1/webpush';
+            if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+            const refs = () => { try { return JSON.parse(localStorage.getItem('flutter.my_booking_refs')) || []; } catch (e) { return []; } };
+            let sent = '', busy = false;
+            const btn = document.createElement('button');
+            btn.textContent = '🔔 فعّل تنبيهات موعدك';
+            btn.style.cssText = 'position:fixed;bottom:100px;left:16px;z-index:9999;display:none;padding:14px 20px;border:0;border-radius:30px;background:#D4AF37;color:#111;font-size:17px;font-weight:bold';
+            document.body.appendChild(btn);
+            async function subscribe() {
+              const reg = await navigator.serviceWorker.register('push-sw.js', { scope: 'push/' });
+              if (!reg.active) await new Promise((ok) => {
+                const w = reg.installing || reg.waiting;
+                w.addEventListener('statechange', () => { if (w.state === 'activated') ok(); });
+              });
+              let sub = await reg.pushManager.getSubscription();
+              if (!sub) {
+                const { key } = await (await fetch(FN)).json();
+                sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+              }
+              const list = refs();
+              const res = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ subscription: sub, refs: list }) });
+              if (!res.ok) throw new Error('save failed ' + res.status);
+              sent = JSON.stringify(list);
+            }
+            async function sync() {
+              if (busy) return;
+              busy = true;
+              try { await subscribe(); } catch (e) { console.error(e); }
+              busy = false;
+            }
+            btn.onclick = async () => {
+              if (await Notification.requestPermission() === 'granted') { btn.style.display = 'none'; await sync(); }
+            };
+            setInterval(() => {
+              const list = refs();
+              btn.style.display = list.length && Notification.permission === 'default' ? 'block' : 'none';
+              if (list.length && Notification.permission === 'granted' && JSON.stringify(list) !== sent) sync();
+            }, 3000);
+          })();
+          </script>
+          HTML
+          sed -i "s#__URL__#${URL%/}#" /tmp/push.html
+          python3 - <<'PY'
+          p = 'web/index.html'
+          s = open(p, encoding='utf-8').read()
+          assert '</body>' in s
+          s = s.replace('</body>', open('/tmp/push.html', encoding='utf-8').read() + '</body>')
+          open(p, 'w', encoding='utf-8').write(s)
+          PY
+
       - name: Build web
         working-directory: barber_app
         run: flutter build web --release --base-href "/${{ github.event.repository.name }}/" --dart-define=SITE_URL=${{ vars.SITE_URL }}
