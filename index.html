@@ -54,5 +54,48 @@
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
   <script src="flutter_bootstrap.js" async></script>
+<script>
+(() => {
+  const FN = 'https://usizayfxekwwjfswpoft.supabase.co/functions/v1/webpush';
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
+  const refs = () => { try { return JSON.parse(localStorage.getItem('flutter.my_booking_refs')) || []; } catch (e) { return []; } };
+  let sent = '', busy = false;
+  const btn = document.createElement('button');
+  btn.textContent = '🔔 فعّل تنبيهات موعدك';
+  btn.style.cssText = 'position:fixed;bottom:100px;left:16px;z-index:9999;display:none;padding:14px 20px;border:0;border-radius:30px;background:#D4AF37;color:#111;font-size:17px;font-weight:bold';
+  document.body.appendChild(btn);
+  async function subscribe() {
+    const reg = await navigator.serviceWorker.register('push-sw.js', { scope: 'push/' });
+    if (!reg.active) await new Promise((ok) => {
+      const w = reg.installing || reg.waiting;
+      w.addEventListener('statechange', () => { if (w.state === 'activated') ok(); });
+    });
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      const { key } = await (await fetch(FN)).json();
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    }
+    const list = refs();
+    const res = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subscription: sub, refs: list }) });
+    if (!res.ok) throw new Error('save failed ' + res.status);
+    sent = JSON.stringify(list);
+  }
+  async function sync() {
+    if (busy) return;
+    busy = true;
+    try { await subscribe(); } catch (e) { console.error(e); }
+    busy = false;
+  }
+  btn.onclick = async () => {
+    if (await Notification.requestPermission() === 'granted') { btn.style.display = 'none'; await sync(); }
+  };
+  setInterval(() => {
+    const list = refs();
+    btn.style.display = list.length && Notification.permission === 'default' ? 'block' : 'none';
+    if (list.length && Notification.permission === 'granted' && JSON.stringify(list) !== sent) sync();
+  }, 3000);
+})();
+</script>
 </body>
 </html>
