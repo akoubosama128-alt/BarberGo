@@ -126,6 +126,16 @@ jobs:
           open(p, 'w', encoding='utf-8').write(s)
           PY
 
+      - name: Use the app icon on the website
+        working-directory: barber_app
+        run: |
+          command -v convert >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick; }
+          convert assets/icon.jpg -resize 64x64 web/favicon.png
+          for n in 192 512; do
+            convert assets/icon.jpg -resize ${n}x${n} web/icons/Icon-$n.png
+            cp web/icons/Icon-$n.png web/icons/Icon-maskable-$n.png
+          done
+
       - name: Build web
         working-directory: barber_app
         run: flutter build web --release --base-href "/${{ github.event.repository.name }}/" --dart-define=SITE_URL=${{ vars.SITE_URL }}
