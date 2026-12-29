@@ -32,7 +32,7 @@ jobs:
           sed -i 's/return inactiveScreen();/return [inactiveScreen()];/' lib/home.dart
           find lib -name '*.dart' -exec sed -i 's/com\.barbergo\.barber_app:/com.barbergo.barberapp:/g' {} +
           printf "const supabaseUrl = '%s';\nconst supabaseAnonKey = '%s';\n" "$URL" "$KEY" > lib/config.dart
-          flutter pub add supabase_flutter shared_preferences qr_flutter pdf printing firebase_core firebase_messaging unity_ads_plugin
+          flutter pub add supabase_flutter shared_preferences qr_flutter pdf printing firebase_core firebase_messaging unity_ads_plugin image_picker
           flutter pub add flutter_localizations --sdk=flutter
           python3 - <<'PY'
           def patch(path, old, new):
