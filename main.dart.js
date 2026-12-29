@@ -58054,8 +58054,9 @@ g=B.h(g.h(h,"duration"))
 d=J.c($.cg().a,a)?"\u062f\u0642\u064a\u0642\u0629":"min"
 d=B.aL("\u20aa"+e+" \xb7 "+g+" "+d,b,b,b,b,b,b)
 g=d}else g=b
-j.push(B.t3(B.ut(!1,b,b,b,!0,b,b,b,!0,b,b,b,b,b,b,new B.aLM(k,a1,h,s),!1,b,b,b,b,g,b,f,b,B.u7(b,b,A.a3O,b,b,new B.aLN(k,a1,m,h),b,b,b),b),b,b))}A.o.T(p,j)}return p}r=$.cg()
-a1=B.b([A.baa,B.tK(B.aL(J.c(r.a,a)?"\u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0635\u0627\u0644\u0648\u0646":"Salon details",b,b,b,b,b,b),new B.aLO(a1,s))],t.D)
+j.push(B.t3(B.ut(!1,b,b,b,!0,b,b,b,!0,b,b,b,b,b,b,new B.aLM(k,a1,h,s),!1,b,b,b,b,g,b,f,b,B.u7(b,b,A.a3O,b,b,new B.aLN(k,a1,m,h),b,b,b),b),b,b))}A.o.T(p,j)}p.push(A.baa)
+return p}r=$.cg()
+a1=B.b([B.tK(B.aL(J.c(r.a,a)?"\u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0635\u0627\u0644\u0648\u0646":"Salon details",b,b,b,b,b,b),new B.aLO(a1,s))],t.D)
 p=s.h(0,a0)
 if(p!=null){p=$.c8().b
 p===$&&B.a()
